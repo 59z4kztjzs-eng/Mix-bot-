@@ -1,0 +1,77 @@
+import os
+import asyncio
+from aiogram import Bot, Dispatcher, F
+from aiogram.filters import CommandStart
+from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton
+
+TOKEN = os.getenv("BOT_TOKEN")
+ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
+
+dp = Dispatcher()
+
+menu = ReplyKeyboardMarkup(
+    keyboard=[
+        [KeyboardButton(text="🛍 Заказать карточки")],
+        [KeyboardButton(text="💰 Цены"), KeyboardButton(text="ℹ️ О нас")]
+    ],
+    resize_keyboard=True
+)
+
+@dp.message(CommandStart())
+async def start(message: Message):
+    await message.answer(
+        "Привет! Это MIX BOT — заказ дизайна карточек товаров.\\nВыбери действие в меню.",
+        reply_markup=menu
+    )
+
+@dp.message(F.text == "💰 Цены")
+async def prices(message: Message):
+    await message.answer(
+        "Наши стартовые тарифы:\\n"
+        "1 карточка — 299 ₽\\n"
+        "3 карточки — 599 ₽\\n"
+        "5 карточек — 899 ₽\\n\\n"
+        "Это стартовые цены. Оплата пока не подключена."
+    )
+
+@dp.message(F.text == "ℹ️ О нас")
+async def about(message: Message):
+    await message.answer(
+        "MIX BOT принимает заявки на дизайн карточек товаров. "
+        "После получения заявки мы свяжемся с тобой."
+    )
+
+@dp.message(F.text == "🛍 Заказать карточки")
+async def new_order(message: Message):
+    await message.answer(
+        "Напиши одним сообщением:\\n"
+        "1. Название товара\\n"
+        "2. Маркетплейс (Wildberries / Ozon / другое)\\n"
+        "3. Сколько карточек нужно\\n"
+        "4. Пожелания по дизайну\\n"
+        "5. Контакт для связи\\n\\n"
+        "Затем отправь фото товара отдельным сообщением (если есть)."
+    )
+
+@dp.message()
+async def collect(message: Message):
+    if message.text and not message.text.startswith("/"):
+        if ADMIN_ID:
+            try:
+                await message.bot.send_message(
+                    ADMIN_ID,
+                    f"Новая заявка от @{message.from_user.username or 'без username'} "
+                    f"(ID {message.from_user.id}):\\n{message.text}"
+                )
+            except Exception:
+                pass
+        await message.answer("Заявка получена. Мы рассмотрим её и свяжемся с тобой.")
+
+async def main():
+    if not TOKEN:
+        raise RuntimeError("Не задана переменная BOT_TOKEN")
+    bot = Bot(TOKEN)
+    await dp.start_polling(bot)
+
+if __name__ == "__main__":
+    asyncio.run(main())
